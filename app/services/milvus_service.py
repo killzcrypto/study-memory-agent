@@ -58,3 +58,22 @@ def store_embedding(text: str, embedding: list[float]) -> int:
     result = collection.insert([{"text": text, "embedding": embedding}])
     collection.flush()
     return result.primary_keys[0]
+
+
+def search_similar_text(query_vector: list[float], top_k: int = 3) -> list[str]:
+    collection = _ensure_collection()
+    collection.load()
+
+    search_params = {"metric_type": "IP", "params": {"nprobe": 16}}
+    results = collection.search(
+        data=[query_vector],
+        anns_field="embedding",
+        param=search_params,
+        limit=top_k,
+        output_fields=["text"],
+    )
+
+    texts = []
+    for hit in results[0]:
+        texts.append(hit.entity.get("text"))
+    return texts
