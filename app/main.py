@@ -5,6 +5,7 @@ from pydantic import BaseModel
 
 from app.services.llm_service import chat_with_llm
 from app.services.embedding_service import embed_text
+from app.services.milvus_service import store_embedding
 
 app = FastAPI(title="StudyMemoryAgent")
 
@@ -24,6 +25,15 @@ class EmbedRequest(BaseModel):
 class EmbedResponse(BaseModel):
     dimension: int
     embedding_preview: list[float]
+
+
+class StoreTextRequest(BaseModel):
+    text: str
+
+
+class StoreTextResponse(BaseModel):
+    message: str
+    text: str
 
 
 @app.get("/")
@@ -49,6 +59,14 @@ async def embed(req: EmbedRequest):
         dimension=len(vector),
         embedding_preview=vector[:5],
     )
+
+
+@app.post("/store_text", response_model=StoreTextResponse)
+async def store_text(req: StoreTextRequest):
+    vector = embed_text(req.text)
+    store_embedding(req.text, vector)
+    preview = req.text[:50]
+    return StoreTextResponse(message="stored successfully", text=preview)
 
 
 app.mount("/static", StaticFiles(directory="static"), name="static")

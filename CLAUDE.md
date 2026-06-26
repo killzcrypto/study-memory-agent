@@ -15,7 +15,7 @@ StudyMemoryAgent — 学习记忆代理，帮助管理学习过程中的知识�
 <!-- 最近一次在做什么？做到哪了？ -->
 
 - **会话开始时间**：2026-06-26
-- **当前状态**：FastAPI 骨架完成，已接入 DashScope 聊天（POST /chat）和 Embedding（POST /embed），带前端聊天页面。
+- **当前状态**：FastAPI 骨架完成，已接入 DashScope 聊天（POST /chat）、Embedding（POST /embed）、Milvus 入库（POST /store_text），带前端聊天页面。
 
 ---
 
@@ -30,6 +30,7 @@ StudyMemoryAgent — 学习记忆代理，帮助管理学习过程中的知识�
 - [x] 接入 DashScope 聊天：app/services/llm_service.py、POST /chat
 - [x] 前端聊天页面：static/index.html、GET /
 - [x] 接入 DashScope Embedding：app/services/embedding_service.py、POST /embed
+- [x] 接入 Milvus 向量库与文本入库：app/services/milvus_service.py、POST /store_text
 
 ---
 

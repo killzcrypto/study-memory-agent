@@ -3,7 +3,9 @@
     "allow": [
       "Bash(curl -s http://localhost:8000/health)",
       "Skill(fewer-permission-prompts)",
-      "Bash(.venv/Scripts/python.exe -m uvicorn app.main:app --reload --host 0.0.0.0 --port 8000)"
+      "Bash(.venv/Scripts/python.exe -m uvicorn app.main:app --reload --host 0.0.0.0 --port 8000)",
+      "Bash(.venv/Scripts/python.exe -c \"import pymilvus; print\\('pymilvus OK'\\)\")",
+      "Bash(.venv/Scripts/python.exe -c \"from pymilvus import connections; connections.connect\\(host='localhost', port='19530'\\); print\\('Milvus connected'\\)\")"
     ]
   }
 }
