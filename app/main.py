@@ -45,6 +45,15 @@ class SearchResponse(BaseModel):
     results: list[str]
 
 
+class AskRequest(BaseModel):
+    question: str
+
+
+class AskResponse(BaseModel):
+    answer: str
+    references: list[str]
+
+
 @app.get("/")
 async def index():
     return FileResponse("static/index.html")
@@ -83,6 +92,32 @@ async def search(req: SearchRequest):
     vector = embed_text(req.query)
     texts = search_similar_text(vector, req.top_k)
     return SearchResponse(results=texts)
+
+
+@app.post("/ask", response_model=AskResponse)
+async def ask(req: AskRequest):
+    vector = embed_text(req.question)
+    references = search_similar_text(vector, top_k=3)
+
+    if not references:
+        return AskResponse(
+            answer="No relevant info found in knowledge base.",
+            references=[],
+        )
+
+    context = "\n---\n".join(references)
+    prompt = (
+        "You are a knowledge base Q&A assistant. "
+        "Answer the user's question based ONLY on the reference materials below.\n"
+        "If the reference materials do not contain relevant information, "
+        "say 'No relevant info found in knowledge base.' Do NOT make up answers.\n\n"
+        f"Reference materials:\n{context}\n\n"
+        f"User question: {req.question}\n\n"
+        "Answer:"
+    )
+
+    answer = chat_with_llm(prompt)
+    return AskResponse(answer=answer, references=references)
 
 
 app.mount("/static", StaticFiles(directory="static"), name="static")

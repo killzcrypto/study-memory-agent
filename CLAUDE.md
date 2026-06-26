@@ -32,6 +32,7 @@ StudyMemoryAgent — 学习记忆代理，帮助管理学习过程中的知识�
 - [x] 接入 DashScope Embedding：app/services/embedding_service.py、POST /embed
 - [x] 接入 Milvus 向量库与文本入库：app/services/milvus_service.py、POST /store_text
 - [x] Milvus 相似文本检索：POST /search
+- [x] RAG 问答：POST /ask（检索 + 大模型回答）
 
 ---
 
