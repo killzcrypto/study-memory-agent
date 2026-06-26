@@ -5,7 +5,7 @@ from pydantic import BaseModel
 
 from app.services.llm_service import chat_with_llm
 from app.services.embedding_service import embed_text
-from app.services.memory_service import format_history, save_round
+from app.services.memory_service import format_history, load_history, save_round
 from app.services.milvus_service import search_similar_text, store_embedding
 
 app = FastAPI(title="StudyMemoryAgent")
@@ -121,6 +121,52 @@ async def ask(req: AskRequest):
     answer = chat_with_llm(prompt)
     save_round(req.question, answer)
     return AskResponse(answer=answer, references=references)
+
+
+@app.get("/status")
+async def status():
+    checks = {}
+
+    # backend
+    checks["backend"] = {"ok": True, "msg": "FastAPI is running"}
+
+    # llm
+    try:
+        test = chat_with_llm("ping")
+        if test:
+            checks["llm"] = {"ok": True, "msg": "DashScope chat model is working"}
+        else:
+            checks["llm"] = {"ok": False, "msg": "DashScope chat returned empty"}
+    except Exception as e:
+        checks["llm"] = {"ok": False, "msg": str(e)}
+
+    # embedding
+    try:
+        vec = embed_text("test")
+        if vec and len(vec) > 0:
+            checks["embedding"] = {"ok": True, "msg": f"DashScope embedding is working (dim={len(vec)})"}
+        else:
+            checks["embedding"] = {"ok": False, "msg": "Embedding returned empty"}
+    except Exception as e:
+        checks["embedding"] = {"ok": False, "msg": str(e)}
+
+    # milvus
+    try:
+        from pymilvus import connections, utility
+        connections.connect(host="localhost", port="19530", timeout=3)
+        ok = utility.list_collections() is not None
+        checks["milvus"] = {"ok": ok, "msg": "Milvus is connected"}
+    except Exception as e:
+        checks["milvus"] = {"ok": False, "msg": str(e)}
+
+    # memory
+    try:
+        _ = load_history()
+        checks["memory"] = {"ok": True, "msg": "Memory file is readable"}
+    except Exception as e:
+        checks["memory"] = {"ok": False, "msg": str(e)}
+
+    return checks
 
 
 app.mount("/static", StaticFiles(directory="static"), name="static")
