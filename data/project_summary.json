@@ -1,0 +1,8 @@
+{
+  "project_name": "StudyMemory Agent",
+  "goal": "A RAG-based learning assistant that stores study materials and answers questions via knowledge base retrieval.",
+  "tech_stack": "FastAPI, DashScope (Qwen), Milvus, pymilvus, OpenAI SDK",
+  "current_progress": "Chat, Embedding, Milvus storage, similarity search, RAG Q&A, conversation memory, status panel, frontend UI.",
+  "known_issues": "",
+  "next_steps": "Add project summary feature"
+}

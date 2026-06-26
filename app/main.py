@@ -7,6 +7,7 @@ from app.services.llm_service import chat_with_llm
 from app.services.embedding_service import embed_text
 from app.services.memory_service import format_history, load_history, save_round
 from app.services.milvus_service import search_similar_text, store_embedding
+from app.services.summary_service import format_summary, load_summary, save_summary
 
 app = FastAPI(title="StudyMemoryAgent")
 
@@ -100,17 +101,20 @@ async def ask(req: AskRequest):
     vector = embed_text(req.question)
     references = search_similar_text(vector, top_k=3)
     history = format_history()
+    summary = format_summary()
     context = "\n---\n".join(references) if references else "No relevant reference found."
 
     parts = [
         "You are a knowledge base Q&A assistant.",
-        "Answer the user's question based on conversation history and reference materials.",
+        "Answer the user's question based on conversation history, project context, and reference materials.",
         "If reference materials do not contain relevant information, say so. Do NOT make up answers.",
         "",
     ]
     if history:
         parts.append(history)
         parts.append("")
+    parts.append(summary)
+    parts.append("")
     parts.append(f"Reference materials:\n{context}")
     parts.append("")
     parts.append(f"User question: {req.question}")
@@ -167,6 +171,31 @@ async def status():
         checks["memory"] = {"ok": False, "msg": str(e)}
 
     return checks
+
+
+@app.get("/summary")
+async def get_summary():
+    return load_summary()
+
+
+class SummaryUpdateRequest(BaseModel):
+    project_name: str = ""
+    goal: str = ""
+    tech_stack: str = ""
+    current_progress: str = ""
+    known_issues: str = ""
+    next_steps: str = ""
+
+
+@app.post("/summary/update")
+async def update_summary(req: SummaryUpdateRequest):
+    data = load_summary()
+    for field in ["project_name", "goal", "tech_stack", "current_progress", "known_issues", "next_steps"]:
+        val = getattr(req, field)
+        if val:
+            data[field] = val
+    save_summary(data)
+    return {"message": "Summary updated", "summary": data}
 
 
 app.mount("/static", StaticFiles(directory="static"), name="static")

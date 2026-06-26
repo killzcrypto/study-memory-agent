@@ -174,6 +174,62 @@ body {
   margin-top: 80px;
   font-size: 14px;
 }
+.panel {
+  border-top: 1px solid #f0f0f0;
+  padding-top: 16px;
+}
+.panel-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 10px;
+}
+.panel-header h3 {
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  color: #999;
+}
+.mini-btn {
+  padding: 2px 10px;
+  font-size: 11px;
+  border: 1px solid #d9d9d9;
+  border-radius: 4px;
+  background: #fff;
+  color: #666;
+  cursor: pointer;
+}
+.mini-btn:hover { border-color: #1677ff; color: #1677ff; }
+.summary-view {
+  font-size: 12px;
+  color: #555;
+  line-height: 1.7;
+}
+.summary-view .s-field {
+  margin-bottom: 4px;
+}
+.summary-view .s-label {
+  color: #999;
+  font-weight: 500;
+}
+.summary-edit { display: flex; flex-direction: column; gap: 6px; }
+.summary-edit label {
+  font-size: 11px;
+  color: #888;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.summary-edit input, .summary-edit textarea {
+  padding: 4px 8px;
+  border: 1px solid #d9d9d9;
+  border-radius: 4px;
+  font-size: 12px;
+  font-family: inherit;
+  outline: none;
+}
+.summary-edit input:focus, .summary-edit textarea:focus { border-color: #1677ff; }
+.edit-actions { display: flex; gap: 6px; margin-top: 4px; }
 .status-panel {
   border-top: 1px solid #f0f0f0;
   padding-top: 16px;
@@ -238,6 +294,25 @@ body {
       <li>RAG 知识库问答</li>
       <li>多轮对话记忆</li>
     </ul>
+  </div>
+  <div class="panel" id="summaryPanel">
+    <div class="panel-header">
+      <h3>项目摘要</h3>
+      <button class="mini-btn" onclick="toggleEdit()">编辑</button>
+    </div>
+    <div id="summaryView" class="summary-view">loading...</div>
+    <div id="summaryEdit" class="summary-edit" style="display:none">
+      <label>Name<input id="se_name"></label>
+      <label>Goal<textarea id="se_goal" rows="2"></textarea></label>
+      <label>Tech Stack<textarea id="se_tech" rows="2"></textarea></label>
+      <label>Progress<textarea id="se_prog" rows="2"></textarea></label>
+      <label>Issues<textarea id="se_issues" rows="2"></textarea></label>
+      <label>Next Steps<textarea id="se_next" rows="2"></textarea></label>
+      <div class="edit-actions">
+        <button class="mini-btn" onclick="saveSummary()">保存</button>
+        <button class="mini-btn" onclick="toggleEdit()">取消</button>
+      </div>
+    </div>
   </div>
   <div class="status-panel">
     <div class="status-header">
@@ -322,6 +397,74 @@ function renderStatus(data) {
 }
 
 loadStatus();
+loadSummary();
+
+const FIELD_LABELS = {
+  project_name: 'Name',
+  goal: 'Goal',
+  tech_stack: 'Tech Stack',
+  current_progress: 'Progress',
+  known_issues: 'Issues',
+  next_steps: 'Next Steps',
+};
+
+async function loadSummary() {
+  try {
+    const res = await fetch('/summary');
+    const data = await res.json();
+    let html = '';
+    Object.keys(FIELD_LABELS).forEach(k => {
+      html += '<div class="s-field"><span class="s-label">' + FIELD_LABELS[k] + ':</span> ' + esc(data[k] || '') + '</div>';
+    });
+    document.getElementById('summaryView').innerHTML = html || '(empty)';
+  } catch (e) {
+    document.getElementById('summaryView').textContent = 'Failed to load.';
+  }
+}
+
+function toggleEdit() {
+  const view = document.getElementById('summaryView');
+  const edit = document.getElementById('summaryEdit');
+  if (edit.style.display === 'none') {
+    // populate form from view text
+    fetch('/summary').then(r => r.json()).then(data => {
+      document.getElementById('se_name').value = data.project_name || '';
+      document.getElementById('se_goal').value = data.goal || '';
+      document.getElementById('se_tech').value = data.tech_stack || '';
+      document.getElementById('se_prog').value = data.current_progress || '';
+      document.getElementById('se_issues').value = data.known_issues || '';
+      document.getElementById('se_next').value = data.next_steps || '';
+    });
+    view.style.display = 'none';
+    edit.style.display = 'flex';
+  } else {
+    view.style.display = '';
+    edit.style.display = 'none';
+  }
+}
+
+async function saveSummary() {
+  const body = {
+    project_name: document.getElementById('se_name').value,
+    goal: document.getElementById('se_goal').value,
+    tech_stack: document.getElementById('se_tech').value,
+    current_progress: document.getElementById('se_prog').value,
+    known_issues: document.getElementById('se_issues').value,
+    next_steps: document.getElementById('se_next').value,
+  };
+  try {
+    await fetch('/summary/update', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    });
+    toggleEdit();
+    loadSummary();
+  } catch (e) {
+    alert('Save failed: ' + e.message);
+  }
+}
+
 
 
 function setMode(m) {
