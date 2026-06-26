@@ -15,7 +15,7 @@ StudyMemoryAgent — 学习记忆代理，帮助管理学习过程中的知识�
 <!-- 最近一次在做什么？做到哪了？ -->
 
 - **会话开始时间**：2026-06-26
-- **当前状态**：FastAPI 骨架完成，已接入 DashScope 聊天接口（POST /chat）。
+- **当前状态**：FastAPI 骨架完成，已接入 DashScope 聊天（POST /chat）和 Embedding（POST /embed），带前端聊天页面。
 
 ---
 
@@ -28,6 +28,8 @@ StudyMemoryAgent — 学习记忆代理，帮助管理学习过程中的知识�
 - [x] 约定：重要改动后 Claude 主动更新 CLAUDE.md，无需用户提醒
 - [x] 初始化 StudyMemoryAgent：app/main.py、requirements.txt、.env.example、README.md
 - [x] 接入 DashScope 聊天：app/services/llm_service.py、POST /chat
+- [x] 前端聊天页面：static/index.html、GET /
+- [x] 接入 DashScope Embedding：app/services/embedding_service.py、POST /embed
 
 ---
 
@@ -43,9 +45,8 @@ StudyMemoryAgent — 学习记忆代理，帮助管理学习过程中的知识�
 
 <!-- 接下来准备做什么？优先级排序 -->
 
-1. 跑通 DashScope 嵌入（embedding）接口
-2. 设计记忆存储方案（暂不接 Milvus，可先用内存/JSON）
-3. 实现基本的"记一条 / 搜一条" API
+1. 设计记忆存储方案（暂不接 Milvus，可先用内存/JSON）
+2. 实现基本的"记一条 / 搜一条" API
 
 ---
 
