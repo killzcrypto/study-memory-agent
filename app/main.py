@@ -5,6 +5,7 @@ from pydantic import BaseModel
 
 from app.services.llm_service import chat_with_llm
 from app.services.embedding_service import embed_text
+from app.services.memory_service import format_history, save_round
 from app.services.milvus_service import search_similar_text, store_embedding
 
 app = FastAPI(title="StudyMemoryAgent")
@@ -98,25 +99,27 @@ async def search(req: SearchRequest):
 async def ask(req: AskRequest):
     vector = embed_text(req.question)
     references = search_similar_text(vector, top_k=3)
+    history = format_history()
+    context = "\n---\n".join(references) if references else "No relevant reference found."
 
-    if not references:
-        return AskResponse(
-            answer="No relevant info found in knowledge base.",
-            references=[],
-        )
+    parts = [
+        "You are a knowledge base Q&A assistant.",
+        "Answer the user's question based on conversation history and reference materials.",
+        "If reference materials do not contain relevant information, say so. Do NOT make up answers.",
+        "",
+    ]
+    if history:
+        parts.append(history)
+        parts.append("")
+    parts.append(f"Reference materials:\n{context}")
+    parts.append("")
+    parts.append(f"User question: {req.question}")
+    parts.append("")
+    parts.append("Answer:")
 
-    context = "\n---\n".join(references)
-    prompt = (
-        "You are a knowledge base Q&A assistant. "
-        "Answer the user's question based ONLY on the reference materials below.\n"
-        "If the reference materials do not contain relevant information, "
-        "say 'No relevant info found in knowledge base.' Do NOT make up answers.\n\n"
-        f"Reference materials:\n{context}\n\n"
-        f"User question: {req.question}\n\n"
-        "Answer:"
-    )
-
+    prompt = "\n".join(parts)
     answer = chat_with_llm(prompt)
+    save_round(req.question, answer)
     return AskResponse(answer=answer, references=references)
 
 
