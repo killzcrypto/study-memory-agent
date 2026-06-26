@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>StudyMemoryAgent - 聊天</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: -apple-system, "Microsoft YaHei", sans-serif;
+            background: #f0f2f5;
+            display: flex; justify-content: center; align-items: center;
+            min-height: 100vh;
+        }
+        .chat-box {
+            width: 90%; max-width: 600px;
+            background: #fff; border-radius: 12px;
+            box-shadow: 0 2px 12px rgba(0,0,0,0.1);
+            padding: 24px;
+        }
+        h1 { font-size: 20px; color: #333; margin-bottom: 16px; text-align: center; }
+        .messages {
+            border: 1px solid #e5e5e5; border-radius: 8px;
+            min-height: 300px; max-height: 400px;
+            overflow-y: auto; padding: 16px; margin-bottom: 16px;
+            background: #fafafa;
+        }
+        .msg { margin-bottom: 12px; }
+        .msg.user { text-align: right; }
+        .msg.user .bubble {
+            background: #1677ff; color: #fff;
+            display: inline-block; text-align: left;
+        }
+        .msg.assistant .bubble {
+            background: #e8e8e8; color: #333;
+        }
+        .bubble {
+            padding: 10px 14px; border-radius: 10px;
+            max-width: 80%; word-break: break-word;
+            white-space: pre-wrap;
+        }
+        .input-row { display: flex; gap: 8px; }
+        .input-row input {
+            flex: 1; padding: 10px 14px;
+            border: 1px solid #d9d9d9; border-radius: 8px;
+            font-size: 14px; outline: none;
+        }
+        .input-row input:focus { border-color: #1677ff; }
+        .input-row button {
+            padding: 10px 20px; background: #1677ff; color: #fff;
+            border: none; border-radius: 8px; font-size: 14px;
+            cursor: pointer;
+        }
+        .input-row button:hover { background: #4096ff; }
+        .input-row button:disabled { background: #a0c4ff; cursor: not-allowed; }
+    </style>
+</head>
+<body>
+<div class="chat-box">
+    <h1>StudyMemoryAgent</h1>
+    <div class="messages" id="messages"></div>
+    <div class="input-row">
+        <input id="input" type="text" placeholder="输入你的问题..." autofocus>
+        <button id="sendBtn" onclick="send()">发送</button>
+    </div>
+</div>
+
+<script>
+const messages = document.getElementById('messages');
+const input = document.getElementById('input');
+const sendBtn = document.getElementById('sendBtn');
+
+input.addEventListener('keydown', (e) => { if (e.key === 'Enter') send(); });
+
+async function send() {
+    const text = input.value.trim();
+    if (!text) return;
+
+    addMsg(text, 'user');
+    input.value = '';
+    sendBtn.disabled = true;
+
+    try {
+        const res = await fetch('/chat', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ message: text })
+        });
+        const data = await res.json();
+        addMsg(data.answer, 'assistant');
+    } catch (e) {
+        addMsg('请求失败：' + e.message, 'assistant');
+    } finally {
+        sendBtn.disabled = false;
+        input.focus();
+    }
+}
+
+function addMsg(text, role) {
+    const div = document.createElement('div');
+    div.className = 'msg ' + role;
+    div.innerHTML = '<div class="bubble">' + escapeHtml(text) + '</div>';
+    messages.appendChild(div);
+    messages.scrollTop = messages.scrollHeight;
+}
+
+function escapeHtml(s) {
+    return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+</script>
+</body>
+</html>
