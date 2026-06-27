@@ -1,9 +1,11 @@
+import json
+
 from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, StreamingResponse
 from pydantic import BaseModel
 
-from app.services.llm_service import chat_with_llm
+from app.services.llm_service import chat_with_llm, stream_chat_with_llm
 from app.services.embedding_service import embed_text
 from app.services.memory_service import format_history, load_history, save_round
 from app.services.milvus_service import search_similar_text, store_embedding
@@ -61,15 +63,56 @@ async def index():
     return FileResponse("static/index.html")
 
 
+@app.get("/dev")
+async def dev_panel():
+    return FileResponse("static/dev.html")
+
+
 @app.get("/health")
 async def health():
     return {"status": "ok", "message": "StudyMemoryAgent is running"}
 
 
-@app.post("/chat", response_model=ChatResponse)
-async def chat(req: ChatRequest):
-    answer = chat_with_llm(req.message)
-    return ChatResponse(answer=answer)
+def _sse_event(event: str, data) -> str:
+    return f"event: {event}\ndata: {json.dumps(data, ensure_ascii=False)}\n\n"
+
+
+def _stream_answer(token_stream, references: list[str] | None = None, on_complete=None):
+    if references is not None:
+        yield _sse_event("references", references)
+
+    answer_parts = []
+    try:
+        for token in token_stream:
+            answer_parts.append(token)
+            yield _sse_event("delta", token)
+    except Exception as exc:
+        yield _sse_event("error", str(exc))
+        return
+
+    answer = "".join(answer_parts)
+    if on_complete:
+        try:
+            on_complete(answer)
+        except Exception as exc:
+            yield _sse_event("warning", str(exc))
+    yield _sse_event("done", {"answer": answer})
+
+
+def _streaming_response(token_stream, references: list[str] | None = None, on_complete=None):
+    return StreamingResponse(
+        _stream_answer(token_stream, references=references, on_complete=on_complete),
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache",
+            "X-Accel-Buffering": "no",
+        },
+    )
+
+
+@app.post("/chat")
+def chat(req: ChatRequest):
+    return _streaming_response(stream_chat_with_llm(req.message))
 
 
 @app.post("/embed", response_model=EmbedResponse)
@@ -96,8 +139,8 @@ async def search(req: SearchRequest):
     return SearchResponse(results=texts)
 
 
-@app.post("/ask", response_model=AskResponse)
-async def ask(req: AskRequest):
+@app.post("/ask")
+def ask(req: AskRequest):
     vector = embed_text(req.question)
     references = search_similar_text(vector, top_k=3)
     history = format_history()
@@ -122,9 +165,11 @@ async def ask(req: AskRequest):
     parts.append("Answer:")
 
     prompt = "\n".join(parts)
-    answer = chat_with_llm(prompt)
-    save_round(req.question, answer)
-    return AskResponse(answer=answer, references=references)
+    return _streaming_response(
+        stream_chat_with_llm(prompt),
+        references=references,
+        on_complete=lambda answer: save_round(req.question, answer),
+    )
 
 
 @app.get("/status")

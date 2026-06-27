@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>开发者测试面板 - StudyMemory Agent</title>
+<style>
+* { margin:0; padding:0; box-sizing:border-box; }
+body { font-family: -apple-system, "Microsoft YaHei", sans-serif; background:#f0f2f5; color:#333; }
+.topbar { background:#1a1a2e; color:#fff; padding:14px 24px; display:flex; align-items:center; gap:16px; }
+.topbar h1 { font-size:18px; font-weight:600; }
+.topbar a { color:#a0b4ff; font-size:13px; text-decoration:none; }
+.topbar a:hover { color:#fff; }
+.grid { display:grid; grid-template-columns: repeat(auto-fill, minmax(420px, 1fr)); gap:16px; padding:20px; max-width:1400px; margin:0 auto; }
+.card { background:#fff; border-radius:8px; border:1px solid #e8e8e8; overflow:hidden; }
+.card-header { padding:12px 16px; border-bottom:1px solid #f0f0f0; display:flex; align-items:center; gap:10px; }
+.card-header .dot { width:10px; height:10px; border-radius:50%; flex-shrink:0; }
+.card-header h3 { font-size:14px; font-weight:600; }
+.card-header .method { font-size:11px; color:#999; margin-left:auto; }
+.card-body { padding:16px; }
+.input-row { display:flex; gap:8px; margin-bottom:10px; }
+.input-row input, .input-row textarea { flex:1; padding:8px 10px; border:1px solid #d9d9d9; border-radius:6px; font-size:13px; outline:none; font-family:inherit; }
+.input-row textarea { resize:vertical; min-height:60px; }
+.input-row input:focus, .input-row textarea:focus { border-color:#1677ff; }
+.btn { padding:8px 18px; border:none; border-radius:6px; font-size:13px; cursor:pointer; font-weight:500; white-space:nowrap; }
+.btn-blue { background:#1677ff; color:#fff; }
+.btn-blue:hover { background:#4096ff; }
+.btn-outline { background:#fff; border:1px solid #d9d9d9; color:#555; }
+.btn-outline:hover { border-color:#1677ff; color:#1677ff; }
+.result { margin-top:8px; padding:10px 12px; background:#f9fafb; border-radius:6px; font-size:13px; line-height:1.6; min-height:36px; max-height:300px; overflow-y:auto; white-space:pre-wrap; word-break:break-word; }
+.result.success { background:#f6ffed; border:1px solid #b7eb8f; }
+.result.error { background:#fff2f0; border:1px solid #ffccc7; }
+.result.loading { color:#999; }
+.result .refs { margin-top:8px; padding-top:8px; border-top:1px dashed #e0e0e0; font-size:12px; color:#666; }
+.result .refs strong { color:#333; }
+.result .refs li { margin-left:16px; margin-top:2px; }
+.tag { display:inline-block; padding:1px 6px; border-radius:3px; font-size:11px; font-weight:500; }
+.tag-get { background:#e6f7ff; color:#1890ff; }
+.tag-post { background:#fff7e6; color:#fa8c16; }
+.status-row { display:flex; flex-wrap:wrap; gap:8px; }
+.status-chip { display:flex; align-items:center; gap:6px; padding:4px 10px; background:#fafafa; border-radius:20px; font-size:12px; }
+.status-chip .dot-sm { width:6px; height:6px; border-radius:50%; }
+.status-chip .dot-sm.green { background:#52c41a; }
+.status-chip .dot-sm.red { background:#ff4d4f; }
+.two-col { display:flex; gap:8px; }
+.two-col > * { flex:1; }
+</style>
+</head>
+<body>
+<div class="topbar">
+  <h1>StudyMemory Agent</h1>
+  <span style="color:#666;font-size:13px;">开发者测试面板</span>
+  <a href="/">返回聊天页面</a>
+</div>
+
+<div class="grid">
+
+  <!-- ============ 系统状态 ============ -->
+  <div class="card">
+    <div class="card-header">
+      <div class="dot" id="statusDot" style="background:#faad14"></div>
+      <h3>系统状态</h3>
+      <span class="method"><span class="tag tag-get">GET</span> /status</span>
+    </div>
+    <div class="card-body">
+      <div id="statusResult" class="status-row">点击下方按钮检测各服务状态</div>
+      <div style="margin-top:10px">
+        <button class="btn btn-blue" onclick="checkStatus()">检测状态</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ 普通聊天 ============ -->
+  <div class="card">
+    <div class="card-header">
+      <div class="dot" style="background:#1677ff"></div>
+      <h3>普通聊天</h3>
+      <span class="method"><span class="tag tag-post">POST</span> /chat</span>
+    </div>
+    <div class="card-body">
+      <div class="input-row">
+        <input id="chatInput" placeholder="输入聊天内容..." onkeydown="if(event.key==='Enter')testChat()">
+      </div>
+      <div style="display:flex;gap:8px">
+        <button class="btn btn-blue" onclick="testChat()">发送</button>
+      </div>
+      <div id="chatResult" class="result"></div>
+    </div>
+  </div>
+
+  <!-- ============ Embedding 测试 ============ -->
+  <div class="card">
+    <div class="card-header">
+      <div class="dot" style="background:#722ed1"></div>
+      <h3>Embedding 测试</h3>
+      <span class="method"><span class="tag tag-post">POST</span> /embed</span>
+    </div>
+    <div class="card-body">
+      <div class="input-row">
+        <input id="embedInput" placeholder="输入要转向量的文字..." onkeydown="if(event.key==='Enter')testEmbed()">
+      </div>
+      <button class="btn btn-blue" onclick="testEmbed()">生成向量</button>
+      <div id="embedResult" class="result"></div>
+    </div>
+  </div>
+
+  <!-- ============ 文本入库 ============ -->
+  <div class="card">
+    <div class="card-header">
+      <div class="dot" style="background:#13c2c2"></div>
+      <h3>文本入库</h3>
+      <span class="method"><span class="tag tag-post">POST</span> /store_text</span>
+    </div>
+    <div class="card-body">
+      <div class="input-row">
+        <textarea id="storeInput" placeholder="输入要存入知识库的文本..."></textarea>
+      </div>
+      <button class="btn btn-blue" onclick="testStore()">存入知识库</button>
+      <div id="storeResult" class="result"></div>
+    </div>
+  </div>
+
+  <!-- ============ 相似检索 ============ -->
+  <div class="card">
+    <div class="card-header">
+      <div class="dot" style="background:#fa8c16"></div>
+      <h3>相似检索</h3>
+      <span class="method"><span class="tag tag-post">POST</span> /search</span>
+    </div>
+    <div class="card-body">
+      <div class="input-row">
+        <input id="searchQuery" placeholder="输入搜索关键词..." onkeydown="if(event.key==='Enter')testSearch()">
+        <input id="searchTopk" value="3" style="width:60px;flex:none" placeholder="条数">
+      </div>
+      <button class="btn btn-blue" onclick="testSearch()">搜索</button>
+      <div id="searchResult" class="result"></div>
+    </div>
+  </div>
+
+  <!-- ============ RAG 问答 ============ -->
+  <div class="card">
+    <div class="card-header">
+      <div class="dot" style="background:#f5222d"></div>
+      <h3>RAG 问答</h3>
+      <span class="method"><span class="tag tag-post">POST</span> /ask</span>
+    </div>
+    <div class="card-body">
+      <div class="input-row">
+        <input id="askInput" placeholder="输入问题..." onkeydown="if(event.key==='Enter')testAsk()">
+      </div>
+      <button class="btn btn-blue" onclick="testAsk()">提问</button>
+      <div id="askResult" class="result"></div>
+    </div>
+  </div>
+
+  <!-- ============ 项目摘要 ============ -->
+  <div class="card">
+    <div class="card-header">
+      <div class="dot" style="background:#eb2f96"></div>
+      <h3>项目摘要</h3>
+      <span class="method"><span class="tag tag-get">GET</span> /summary · <span class="tag tag-post">POST</span> /summary/update</span>
+    </div>
+    <div class="card-body">
+      <div style="display:flex;gap:8px;margin-bottom:10px">
+        <button class="btn btn-blue" onclick="loadDevSummary()">加载摘要</button>
+      </div>
+      <div id="summaryDevView"></div>
+      <div id="summaryDevResult" class="result"></div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+// ============== 系统状态 ==============
+async function checkStatus() {
+  const r = document.getElementById('statusResult');
+  r.innerHTML = '<span class="result loading">检测中...</span>';
+  try {
+    const res = await fetch('/status');
+    const d = await res.json();
+    const labels = {backend:'Backend',llm:'LLM',embedding:'Embedding',milvus:'Milvus',memory:'Memory'};
+    let html = '';
+    Object.keys(labels).forEach(k => {
+      const ok = d[k] && d[k].ok;
+      const cls = ok ? 'green' : 'red';
+      html += '<span class="status-chip"><span class="dot-sm '+cls+'"></span>'+labels[k]+': '+(ok?'正常':'异常')+'</span>';
+    });
+    r.innerHTML = html;
+    // 更新卡片上的圆点
+    const allOk = Object.values(d).every(v => v && v.ok);
+    document.getElementById('statusDot').style.background = allOk ? '#52c41a' : '#ff4d4f';
+  } catch(e) {
+    r.innerHTML = '请求失败: ' + e.message;
+  }
+}
+
+// ============== 普通聊天 ==============
+async function testChat() {
+  const msg = document.getElementById('chatInput').value.trim();
+  if(!msg) return;
+  const r = document.getElementById('chatResult');
+  r.className = 'result loading'; r.textContent = 'AI 正在回复...';
+  let answer = '';
+  try {
+    const res = await fetch('/chat', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message:msg})});
+    if(!res.ok) throw new Error(await res.text());
+    r.className = 'result success'; r.textContent = '模型回答：\n\n';
+    await readEventStream(res, (event, data) => {
+      if(event === 'delta') {
+        answer += data;
+        r.textContent = '模型回答：\n\n' + answer;
+      } else if(event === 'error') {
+        throw new Error(data);
+      }
+    });
+    if(!answer) r.textContent = '模型没有返回内容。';
+  } catch(e) { r.className = 'result error'; r.textContent = '请求失败: ' + e.message; }
+}
+
+// ============== Embedding ==============
+async function testEmbed() {
+  const text = document.getElementById('embedInput').value.trim();
+  if(!text) return;
+  const r = document.getElementById('embedResult');
+  r.className = 'result loading'; r.textContent = '生成中...';
+  try {
+    const res = await fetch('/embed', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text})});
+    const d = await res.json();
+    r.className = 'result success';
+    r.textContent = '向量生成成功！\n维度：' + d.dimension + '\n前 5 个值：' + JSON.stringify(d.embedding_preview);
+  } catch(e) { r.className = 'result error'; r.textContent = '请求失败: ' + e.message; }
+}
+
+// ============== 文本入库 ==============
+async function testStore() {
+  const text = document.getElementById('storeInput').value.trim();
+  if(!text) return;
+  const r = document.getElementById('storeResult');
+  r.className = 'result loading'; r.textContent = '入库中...';
+  try {
+    const res = await fetch('/store_text', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text})});
+    const d = await res.json();
+    r.className = 'result success';
+    if(d.message === 'stored successfully') {
+      r.textContent = '入库成功！\n原文预览：' + d.text;
+    } else {
+      r.textContent = JSON.stringify(d);
+    }
+  } catch(e) { r.className = 'result error'; r.textContent = '请求失败: ' + e.message; }
+}
+
+// ============== 相似检索 ==============
+async function testSearch() {
+  const query = document.getElementById('searchQuery').value.trim();
+  if(!query) return;
+  const topk = parseInt(document.getElementById('searchTopk').value) || 3;
+  const r = document.getElementById('searchResult');
+  r.className = 'result loading'; r.textContent = '检索中...';
+  try {
+    const res = await fetch('/search', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({query, top_k:topk})});
+    const d = await res.json();
+    r.className = 'result success';
+    const n = d.results.length;
+    r.textContent = '检索到 ' + n + ' 条相关资料：\n\n';
+    d.results.forEach((t,i) => { r.textContent += (i+1) + '. ' + t + '\n'; });
+  } catch(e) { r.className = 'result error'; r.textContent = '请求失败: ' + e.message; }
+}
+
+// ============== RAG 问答 ==============
+async function testAsk() {
+  const question = document.getElementById('askInput').value.trim();
+  if(!question) return;
+  const r = document.getElementById('askResult');
+  r.className = 'result loading'; r.textContent = 'AI 正在基于知识库回答...';
+  let answer = '';
+  let references = [];
+  try {
+    const res = await fetch('/ask', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({question})});
+    if(!res.ok) throw new Error(await res.text());
+    r.className = 'result success'; r.textContent = '模型回答：\n\n';
+    await readEventStream(res, (event, data) => {
+      if(event === 'references') {
+        references = data || [];
+        renderAskResult(r, answer, references);
+      } else if(event === 'delta') {
+        answer += data;
+        renderAskResult(r, answer, references);
+      } else if(event === 'error') {
+        throw new Error(data);
+      }
+    });
+    if(!answer) r.textContent = '模型没有返回内容。';
+  } catch(e) { r.className = 'result error'; r.textContent = '请求失败: ' + e.message; }
+}
+
+function renderAskResult(el, answer, references) {
+  let txt = '模型回答：\n\n' + answer;
+  if(references && references.length > 0) {
+    txt += '\n\n--- 引用资料 ---\n';
+    references.forEach((ref,i) => { txt += (i+1) + '. ' + ref + '\n'; });
+  }
+  el.textContent = txt;
+}
+
+async function readEventStream(response, onEvent) {
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = '';
+
+  function dispatch(block) {
+    const lines = block.split(/\r?\n/);
+    const eventLine = lines.find(line => line.startsWith('event:'));
+    const dataLines = lines.filter(line => line.startsWith('data:'));
+    const event = eventLine ? eventLine.slice(6).trim() : 'message';
+    const dataText = dataLines.map(line => line.slice(5).trim()).join('\n');
+    if(dataText) onEvent(event, JSON.parse(dataText));
+  }
+
+  while(true) {
+    const { value, done } = await reader.read();
+    buffer += decoder.decode(value || new Uint8Array(), { stream: !done });
+
+    while(true) {
+      const match = buffer.match(/\r?\n\r?\n/);
+      if(!match) break;
+      const block = buffer.slice(0, match.index);
+      buffer = buffer.slice(match.index + match[0].length);
+      if(block) dispatch(block);
+    }
+
+    if(done) break;
+  }
+
+  if(buffer.trim()) dispatch(buffer);
+}
+
+// ============== 项目摘要 ==============
+async function loadDevSummary() {
+  const r = document.getElementById('summaryDevResult');
+  const v = document.getElementById('summaryDevView');
+  r.className = 'result loading'; r.textContent = '加载中...';
+  try {
+    const res = await fetch('/summary');
+    const d = await res.json();
+    r.className = 'result success';
+    const labels = {project_name:'项目名称',goal:'目标',tech_stack:'技术栈',current_progress:'当前进度',known_issues:'已知问题',next_steps:'下一步'};
+    let txt = '';
+    Object.keys(labels).forEach(k => { txt += labels[k] + '：' + (d[k]||'') + '\n'; });
+    r.textContent = txt;
+    // 显示编辑表单
+    let form = '<div style="margin-top:10px;display:flex;flex-direction:column;gap:6px">';
+    Object.keys(d).forEach(k => {
+      form += '<div style="display:flex;align-items:center;gap:6px"><span style="font-size:12px;min-width:70px;color:#666">'+labels[k]+'</span>';
+      form += '<input id="sum_'+k+'" value="'+(d[k]||'').replace(/"/g,'&quot;')+'" style="flex:1;padding:4px 8px;border:1px solid #d9d9d9;border-radius:4px;font-size:12px"></div>';
+    });
+    form += '<div style="display:flex;gap:6px"><button class="btn btn-blue" onclick="updateDevSummary()">更新摘要</button></div></div>';
+    v.innerHTML = form;
+  } catch(e) { r.className = 'result error'; r.textContent = '请求失败: ' + e.message; }
+}
+
+async function updateDevSummary() {
+  const fields = ['project_name','goal','tech_stack','current_progress','known_issues','next_steps'];
+  const body = {};
+  fields.forEach(k => { body[k] = document.getElementById('sum_'+k).value; });
+  try {
+    const res = await fetch('/summary/update', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+    const d = await res.json();
+    if(d.message === 'Summary updated') {
+      loadDevSummary();
+    }
+  } catch(e) { alert('更新失败: '+e.message); }
+}
+
+// 页面加载时自动检测状态
+checkStatus();
+</script>
+</body>
+</html>

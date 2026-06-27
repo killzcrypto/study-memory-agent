@@ -19,3 +19,18 @@ def chat_with_llm(message: str) -> str:
         messages=[{"role": "user", "content": message}],
     )
     return response.choices[0].message.content
+
+
+def stream_chat_with_llm(message: str):
+    response = _client.chat.completions.create(
+        model=CHAT_MODEL,
+        messages=[{"role": "user", "content": message}],
+        stream=True,
+    )
+    for chunk in response:
+        if not chunk.choices:
+            continue
+        delta = chunk.choices[0].delta
+        content = getattr(delta, "content", None)
+        if content:
+            yield content
