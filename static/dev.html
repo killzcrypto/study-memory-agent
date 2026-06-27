@@ -298,9 +298,16 @@ function renderAskResult(el, answer, references) {
   let txt = '模型回答：\n\n' + answer;
   if(references && references.length > 0) {
     txt += '\n\n--- 引用资料 ---\n';
-    references.forEach((ref,i) => { txt += (i+1) + '. ' + ref + '\n'; });
+    references.forEach((ref,i) => { txt += (i+1) + '. ' + formatReference(ref) + '\n'; });
   }
   el.textContent = txt;
+}
+
+function formatReference(ref) {
+  if(typeof ref === 'string') return ref;
+  const chunk = ref.chunk_index === null || ref.chunk_index === undefined ? '' : ' · 片段 ' + (ref.chunk_index + 1);
+  const score = ref.score === undefined ? '' : ' · 相似度 ' + Number(ref.score).toFixed(3);
+  return (ref.source || '未知来源') + chunk + score + '\n' + (ref.text || '');
 }
 
 async function readEventStream(response, onEvent) {

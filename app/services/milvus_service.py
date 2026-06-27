@@ -61,6 +61,10 @@ def store_embedding(text: str, embedding: list[float]) -> int:
 
 
 def search_similar_text(query_vector: list[float], top_k: int = 3) -> list[str]:
+    return [record["text"] for record in search_similar_records(query_vector, top_k)]
+
+
+def search_similar_records(query_vector: list[float], top_k: int = 3) -> list[dict]:
     collection = _ensure_collection()
     collection.load()
 
@@ -73,7 +77,12 @@ def search_similar_text(query_vector: list[float], top_k: int = 3) -> list[str]:
         output_fields=["text"],
     )
 
-    texts = []
+    records = []
     for hit in results[0]:
-        texts.append(hit.entity.get("text"))
-    return texts
+        records.append(
+            {
+                "text": hit.entity.get("text"),
+                "score": float(hit.score),
+            }
+        )
+    return records

@@ -1,14 +1,23 @@
 import json
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
+from fastapi import File, UploadFile
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse, StreamingResponse
 from pydantic import BaseModel
 
 from app.services.llm_service import chat_with_llm, stream_chat_with_llm
 from app.services.embedding_service import embed_text
+from app.services.document_service import (
+    chunk_text,
+    extract_text_from_upload,
+    find_chunk_source,
+    list_documents,
+    register_document,
+    register_manual_text,
+)
 from app.services.memory_service import format_history, load_history, save_round
-from app.services.milvus_service import search_similar_text, store_embedding
+from app.services.milvus_service import search_similar_records, search_similar_text, store_embedding
 from app.services.summary_service import format_summary, load_summary, save_summary
 
 app = FastAPI(title="StudyMemoryAgent")
@@ -47,6 +56,12 @@ class SearchRequest(BaseModel):
 
 class SearchResponse(BaseModel):
     results: list[str]
+
+
+class UploadDocumentResponse(BaseModel):
+    message: str
+    filename: str
+    chunk_count: int
 
 
 class AskRequest(BaseModel):
@@ -110,6 +125,33 @@ def _streaming_response(token_stream, references: list[str] | None = None, on_co
     )
 
 
+def _stream_error(message: str):
+    yield _sse_event("error", message)
+
+
+def _streaming_error_response(message: str):
+    return StreamingResponse(
+        _stream_error(message),
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache",
+            "X-Accel-Buffering": "no",
+        },
+    )
+
+
+def _friendly_error(exc: Exception, action: str) -> str:
+    raw = str(exc)
+    lowered = raw.lower()
+    if "milvus" in lowered or "fail connecting to server" in lowered:
+        return f"{action}失败：Milvus 没有连接成功，请确认 Docker 里的 Milvus 容器已经启动。"
+    if "timed out" in lowered or "timeout" in lowered:
+        return f"{action}失败：模型/Embedding API 请求超时，请检查网络或稍后重试。"
+    if "ssl" in lowered or "connection error" in lowered:
+        return f"{action}失败：模型/Embedding API 网络连接异常，请检查网络、代理或 DashScope 服务状态。"
+    return f"{action}失败：{raw}"
+
+
 @app.post("/chat")
 def chat(req: ChatRequest):
     return _streaming_response(stream_chat_with_llm(req.message))
@@ -128,6 +170,7 @@ async def embed(req: EmbedRequest):
 async def store_text(req: StoreTextRequest):
     vector = embed_text(req.text)
     store_embedding(req.text, vector)
+    register_manual_text(req.text)
     preview = req.text[:50]
     return StoreTextResponse(message="stored successfully", text=preview)
 
@@ -139,13 +182,69 @@ async def search(req: SearchRequest):
     return SearchResponse(results=texts)
 
 
+@app.post("/upload_document", response_model=UploadDocumentResponse)
+async def upload_document(file: UploadFile = File(...)):
+    content = await file.read()
+    try:
+        text = extract_text_from_upload(file.filename or "document", content)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
+
+    chunks = chunk_text(text)
+    if not chunks:
+        return UploadDocumentResponse(
+            message="No readable text found in the uploaded file.",
+            filename=file.filename or "document",
+            chunk_count=0,
+        )
+
+    try:
+        for chunk in chunks:
+            vector = embed_text(chunk)
+            store_embedding(chunk, vector)
+        register_document(file.filename or "document", chunks)
+    except Exception as exc:
+        raise HTTPException(
+            status_code=500,
+            detail=_friendly_error(exc, "文档入库"),
+        ) from exc
+
+    return UploadDocumentResponse(
+        message="uploaded and indexed successfully",
+        filename=file.filename or "document",
+        chunk_count=len(chunks),
+    )
+
+
+@app.get("/documents")
+async def documents():
+    return {"documents": list_documents()}
+
+
 @app.post("/ask")
 def ask(req: AskRequest):
-    vector = embed_text(req.question)
-    references = search_similar_text(vector, top_k=3)
+    try:
+        vector = embed_text(req.question)
+        hits = search_similar_records(vector, top_k=3)
+    except Exception as exc:
+        return _streaming_error_response(_friendly_error(exc, "RAG 问答"))
+
+    references = []
+    for hit in hits:
+        reference = find_chunk_source(hit["text"])
+        reference["score"] = hit["score"]
+        references.append(reference)
     history = format_history()
     summary = format_summary()
-    context = "\n---\n".join(references) if references else "No relevant reference found."
+    context_parts = []
+    for i, ref in enumerate(references, start=1):
+        chunk_label = ""
+        if ref.get("chunk_index") is not None:
+            chunk_label = f", chunk {ref['chunk_index'] + 1}"
+        context_parts.append(f"[{i}] Source: {ref['source']}{chunk_label}\n{ref['text']}")
+    context = "\n---\n".join(context_parts) if context_parts else "No relevant reference found."
 
     parts = [
         "You are a knowledge base Q&A assistant.",
